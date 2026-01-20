@@ -1,0 +1,82 @@
+# -------------------------
+# Configuration
+# -------------------------
+BUILD_DIR = Build
+OBJ_DIR = $(BUILD_DIR)/objects
+TARGET = Main
+SRC_DIR = Src
+
+# List of external libraries to copy into Build/
+# (Can be .dylib, .framework, .a, or anything else)
+LIBS =
+
+# Compiler and flags
+CXX = clang++
+CXXFLAGS = -Wall -O2
+LDFLAGS =
+
+# -------------------------
+# Source and object files
+# -------------------------
+
+# Find all .cpp files recursively
+SRC = $(shell find $(SRC_DIR) -type f -name '*.cpp')
+
+# Flatten object files: put them all in OBJ_DIR
+OBJ = $(addprefix $(OBJ_DIR)/,$(notdir $(SRC:.cpp=.o)))
+
+# -------------------------
+# Targets
+# -------------------------
+
+# Default target
+all: $(BUILD_DIR)/$(TARGET) copy_libs
+    @echo "Build complete."
+
+# Create build and object directories
+$(BUILD_DIR):
+    mkdir -p $(BUILD_DIR)
+
+$(OBJ_DIR):
+    mkdir -p $(OBJ_DIR)
+
+# Compile each source file into an object file in OBJ_DIR
+define make-compile-rule
+$(OBJ_DIR)/$(notdir $(1:.cpp=.o)): $(1) | $(OBJ_DIR)
+    $(CXX) $(CXXFLAGS) -c $$< -o $$@
+endef
+$(foreach src,$(SRC),$(eval $(call make-compile-rule,$(src))))
+
+# Link all object files
+$(BUILD_DIR)/$(TARGET): $(OBJ) | $(BUILD_DIR)
+    $(CXX) $(OBJ) -o $@ $(LDFLAGS)
+
+# -------------------------
+# Copy external libraries
+# -------------------------
+.PHONY: copy_libs
+copy_libs:
+    @if [ -n "$(LIBS)" ]; then \
+        echo "Copying external libraries..."; \
+        for lib in $(LIBS); do \
+            cp -R $$lib $(BUILD_DIR); \
+        done; \
+    fi
+
+# -------------------------
+# Run
+# -------------------------
+.PHONY: run
+run:
+    $(BUILD_DIR)/$(TARGET)
+
+# -------------------------
+# Cleaning
+# -------------------------
+.PHONY: cleanobj
+cleanobj:
+    rm -f $(OBJ_DIR)/*.o
+
+.PHONY: clean
+clean:
+    rm -rf $(OBJ_DIR) $(BUILD_DIR)/$(TARGET)
